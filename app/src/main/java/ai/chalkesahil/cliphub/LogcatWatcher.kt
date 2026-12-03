@@ -9,6 +9,10 @@ import kotlin.concurrent.thread
 class LogcatWatcher(private val packageName: String, private val onCopy: () -> Unit) {
     @Volatile private var running = false
     @Volatile private var process: Process? = null
+
+    /** True once any ClipboardService line arrives, which proves Android granted log access. */
+    @Volatile var confirmed = false
+        private set
     private var lastTrigger = 0L
 
     fun start() {
@@ -27,13 +31,18 @@ class LogcatWatcher(private val packageName: String, private val onCopy: () -> U
         while (running) {
             val startedAt = System.currentTimeMillis()
             try {
-                val p = ProcessBuilder("logcat", "-T", "1", "-v", "brief", "ClipboardService:*", "*:S")
+                val since = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())
+                val p = ProcessBuilder("logcat", "-T", since, "-v", "brief", "ClipboardService:*", "*:S")
                     .redirectErrorStream(true)
                     .start()
                 process = p
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (line in lines) {
                         if (!running) break
+                        if (!confirmed && line.contains("Denying clipboard access")) {
+                            confirmed = true
+                            HubRuntime.notifyUi()
+                        }
                         if (isDenialForUs(line)) trigger()
                     }
                 }

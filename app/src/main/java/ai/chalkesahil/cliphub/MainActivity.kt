@@ -109,6 +109,15 @@ class MainActivity : Activity() {
         val overlay = HubRuntime.hasOverlay(this)
         root.addView(check("Log access (READ_LOGS)", logs))
         root.addView(check("Display over other apps", overlay))
+        if (logs && running && HubRuntime.autoCapture(this)) {
+            root.addView(
+                text(
+                    if (HubService.captureConfirmed()) "Copy detection is on."
+                    else "Copy detection confirms itself on your first copy. If Android asks for log access, tap \"Allow one-time access\".",
+                    13f, color = MUTED,
+                ),
+            )
+        }
         if (!logs) {
             root.addView(text("Run once from a computer:", 13f, color = MUTED))
             root.addView(

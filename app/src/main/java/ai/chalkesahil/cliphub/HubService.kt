@@ -43,7 +43,7 @@ class HubService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_CLEAR -> HubRuntime.clearHistory()
-            ACTION_REFRESH_CAPTURE -> refreshCapture()
+            ACTION_REFRESH_CAPTURE -> refreshCapture(fromForeground = true)
         }
         return START_STICKY
     }
@@ -87,18 +87,22 @@ class HubService : Service() {
         HubRuntime.notifyUi()
     }
 
-    private fun refreshCapture() {
+    private fun refreshCapture(fromForeground: Boolean = false) {
         val cm = getSystemService(ClipboardManager::class.java)
         val enabled = HubRuntime.autoCapture(this) && HubRuntime.hasReadLogs(this)
-        // Each new logcat process makes Android 13+ ask for log access again, so never restart a live one.
-        if (enabled && watcher != null) return
+        // Each new logcat process makes Android 13+ ask for log access, and a background start is refused
+        // silently, so restart only from the foreground and only while access is unproven.
+        if (enabled && watcher != null && (watcher?.confirmed == true || !fromForeground)) return
         cm.removePrimaryClipChangedListener(clipListener)
         watcher?.stop()
         watcher = null
         if (!enabled) return
         // The listener does nothing itself; registering it makes ClipboardService log a denial on every copy.
         cm.addPrimaryClipChangedListener(clipListener)
-        watcher = LogcatWatcher(packageName) { onPhoneCopy() }.also { it.start() }
+        val w = LogcatWatcher(packageName) { onPhoneCopy() }
+        watcher = w
+        captureConfirmed = { w.confirmed }
+        w.start()
     }
 
     private fun onPhoneCopy() {
@@ -170,6 +174,7 @@ class HubService : Service() {
     }
 
     companion object {
+        @Volatile var captureConfirmed: () -> Boolean = { false }
         const val TAG = "ClipHub"
         const val SERVICE_TYPE = "_cliphub._tcp"
         private const val CHANNEL = "hub"

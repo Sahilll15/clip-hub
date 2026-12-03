@@ -161,6 +161,10 @@ enum HubAPI {
     }
 }
 
+func debugLog(_ msg: @autoclosure () -> String) {
+    if ProcessInfo.processInfo.environment["CLIPHUB_DEBUG"] != nil { print("[cliphub] \(msg())") }
+}
+
 /// WebSocket that receives clips as they arrive, reconnecting with backoff.
 final class LiveSocket: NSObject {
     var onClip: ((Clip) -> Void)?
@@ -201,6 +205,7 @@ final class LiveSocket: NSObject {
         generation += 1
         let gen = generation
         task?.cancel(with: .goingAway, reason: nil)
+        debugLog("ws open \(comps.host ?? "?"):\(comps.port ?? 0)")
         let t = URLSession.shared.webSocketTask(with: comps.url!)
         task = t
         t.resume()
@@ -219,9 +224,10 @@ final class LiveSocket: NSObject {
                 case .success(let msg):
                     self.failures = 0
                     self.onState?(true)
-                    if case .string(let s) = msg { self.handle(s) }
+                    if case .string(let s) = msg { debugLog("ws message \(s.prefix(40))"); self.handle(s) }
                     self.receive(t, gen)
-                case .failure:
+                case .failure(let e):
+                    debugLog("ws failed: \(e.localizedDescription)")
                     self.failed(gen)
                 }
             }
