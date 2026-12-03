@@ -156,6 +156,7 @@ A custom iOS keyboard that pastes from the hub directly is a stretch goal and no
 
 - Pairing needs the 6-digit code shown on the phone. Five wrong codes lock pairing for 30 seconds and issue a new code.
 - Each device gets its own random 256-bit token, sent with every request (`Authorization: Bearer ...`; the WebSocket uses `?token=` because browsers cannot set headers there). The hub keeps only a SHA-256 of each token.
+- If the hub's address changes, the Mac looks for it over mDNS but only switches after the new address proves it is the same hub (an HMAC of a random nonce keyed by the stored token hash). The token is never sent to an unverified address, so another device advertising `_cliphub._tcp` cannot take over.
 - The hub answers only requests from private, loopback and link-local addresses, so a misconfigured port forward still gets refused. It does not use TLS, so treat it as trusted home Wi-Fi only, not café or office Wi-Fi.
 - Clip text lives only in the app's private storage on the phone (`files/hub/clips.json`, newest 200 clips). App backup is off. "Clear history" on the phone, in the notification or on the web page deletes it all.
 - Clips marked sensitive on Android, and concealed or transient clips on the Mac (password managers), are not sent.
@@ -171,6 +172,7 @@ A custom iOS keyboard that pastes from the hub directly is a stretch goal and no
 | `POST /clip` | send | Body as `text/plain`, or JSON `{"text":"..."}` |
 | `GET /clips?limit=50` | receive | `{"clips":[{id,text,deviceId,deviceName,ts}]}` |
 | `DELETE /clips` | send | Clear history |
+| `POST /verify` | none | Body `{"deviceId","nonce"}`, returns `{"proof"}` = HMAC-SHA256(sha256(token) hex, nonce) |
 | `GET /me` | any | This device's name and mode |
 | `GET /ws?token=` | receive | WebSocket: `{"type":"clip","clip":{...}}` and `{"type":"cleared"}` |
 

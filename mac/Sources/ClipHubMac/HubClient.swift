@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct Clip: Decodable {
@@ -141,6 +142,30 @@ enum HubAPI {
                 return .success(w.clips)
             })
         }
+    }
+
+    /// Asks a candidate hub for HMAC(sha256(token), nonce). The token itself is never sent.
+    static func verify(hub: String, deviceId: String, token: String, done: @escaping (Bool) -> Void) {
+        guard let base = baseURL(hub) else { return done(false) }
+        let nonce = (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+        var req = URLRequest(url: base.appendingPathComponent("verify"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["deviceId": deviceId, "nonce": nonce])
+        let tokenHash = hex(SHA256.hash(data: Data(token.utf8)))
+        let key = SymmetricKey(data: Data(tokenHash.utf8))
+        let expected = hex(HMAC<SHA256>.authenticationCode(for: Data(nonce.utf8), using: key))
+        send(req) { result in
+            guard case .success(let data) = result,
+                  let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let proof = o["proof"] as? String
+            else { return done(false) }
+            done(proof == expected)
+        }
+    }
+
+    private static func hex<S: Sequence>(_ bytes: S) -> String where S.Element == UInt8 {
+        bytes.map { String(format: "%02x", $0) }.joined()
     }
 
     private static func send(_ req: URLRequest, done: @escaping (Result<Data, Error>) -> Void) {

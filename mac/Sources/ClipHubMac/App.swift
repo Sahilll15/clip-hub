@@ -96,11 +96,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         lastSyncedText = text
     }
 
+    // A new address is only trusted after it proves it holds our token hash; anyone can advertise the service.
     private func rediscover() {
         finder.find { [weak self] hub in
-            guard let self = self, hub != self.config.hub else { return }
-            self.config.hub = hub
-            self.socket.reconnect(hub: hub)
+            guard let self = self, hub != self.config.hub,
+                  let token = self.config.token, let id = self.config.deviceId else { return }
+            HubAPI.verify(hub: hub, deviceId: id, token: token) { ok in
+                guard ok else { return }
+                self.config.hub = hub
+                self.socket.reconnect(hub: hub)
+            }
         }
     }
 

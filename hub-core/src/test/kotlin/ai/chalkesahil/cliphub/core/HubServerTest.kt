@@ -129,6 +129,17 @@ class HubServerTest {
     }
 
     @Test
+    fun verifyProvesKnowledgeOfTheTokenHash() {
+        val t = pair("Mac")
+        val id = server.devices.list().first().id
+        val nonce = "0123456789abcdef"
+        val (status, body) = call("POST", "/verify", """{"deviceId":"$id","nonce":"$nonce"}""", type = "application/json")
+        assertEquals(200, status)
+        assertEquals(HubServer.hmacHex(DeviceRegistry.sha256(t), nonce), JSONObject(body).getString("proof"))
+        assertEquals(404, call("POST", "/verify", """{"deviceId":"nope","nonce":"$nonce"}""", type = "application/json").first)
+    }
+
+    @Test
     fun lanCheckAcceptsPrivateAndRejectsPublic() {
         assertTrue(HubServer.isLanAddress("192.168.1.20"))
         assertTrue(HubServer.isLanAddress("10.0.0.5"))
