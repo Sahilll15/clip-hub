@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Clip Hub</title>
+<style>
+  :root {
+    --bg: #0b0b0c; --panel: #151517; --line: #26262a; --text: #f2f2f0;
+    --muted: #8d8d93; --accent: #ff7a1a; --accent-ink: #1a0d02; --ok: #4ade80; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 48px; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.live { background: var(--ok); box-shadow: 0 0 0 4px rgba(74,222,128,.15); }
+  .dot.down { background: var(--bad); }
+  header .who { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  input, textarea { width: 100%; background: #0f0f11; color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px; font: inherit; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .code { font: 600 28px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .3em; text-align: center; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 12px 16px; cursor: pointer;
+    background: #232327; color: var(--text); }
+  button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button:active { transform: scale(.98); }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .row > * { flex: 1; }
+  .send textarea { min-height: 64px; resize: vertical; }
+  ol { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
+  li { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 12px;
+    cursor: pointer; transition: border-color .15s; -webkit-tap-highlight-color: transparent; }
+  li:active { border-color: var(--accent); }
+  li.fresh { animation: pop .5s ease-out; }
+  @keyframes pop { from { border-color: var(--accent); transform: translateY(-4px); } }
+  .text { white-space: pre-wrap; word-break: break-word; max-height: 9.5em; overflow: hidden; }
+  .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+  .toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: var(--accent); color: var(--accent-ink); font-weight: 600; padding: 10px 18px; border-radius: 999px;
+    opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .foot { margin-top: 26px; display: grid; gap: 8px; }
+  .foot button { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .err { color: var(--bad); font-size: 14px; min-height: 1.2em; margin-top: 8px; }
+  .hidden { display: none; }
+  .tokenbox { font: 12px ui-monospace, Menlo, monospace; word-break: break-all; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="dot" id="dot"></span>
+    <h1>Clip Hub</h1>
+    <span class="who" id="who"></span>
+  </header>
+
+  <section id="pairView" class="card hidden">
+    <label for="code">Pairing code shown on the hub phone</label>
+    <input id="code" class="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">
+    <label for="name" style="margin-top:12px">Name for this device</label>
+    <input id="name" placeholder="iPhone">
+    <div class="row"><button class="primary" id="pairBtn">Pair</button></div>
+    <div class="err" id="pairErr"></div>
+  </section>
+
+  <section id="hubView" class="hidden">
+    <div class="card send">
+      <label for="out">Send to hub</label>
+      <textarea id="out" placeholder="Paste here and send"></textarea>
+      <div class="row"><button class="primary" id="sendBtn">Send</button></div>
+    </div>
+    <ol id="list"></ol>
+    <div class="foot">
+      <button id="tokenBtn">Show token for iOS Shortcuts</button>
+      <div class="tokenbox hidden" id="tokenBox"></div>
+      <button id="clearBtn">Clear history</button>
+      <button id="forgetBtn">Unpair this browser</button>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast">Copied</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const KEY = "cliphub.token", NAME = "cliphub.name";
+  let token = localStorage.getItem(KEY);
+  let clips = [];
+  let ws, retry = 0;
+
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 1200);
+  }
+
+  function api(path, opts = {}) {
+    opts.headers = Object.assign({ Authorization: "Bearer " + token }, opts.headers || {});
+    return fetch(path, opts).then(async (r) => {
+      if (r.status === 401) { forget(); throw new Error("unpaired"); }
+      if (!r.ok) throw new Error(await r.text());
+      return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
+    });
+  }
+
+  // navigator.clipboard needs HTTPS, which a LAN page does not have, so fall back to execCommand.
+  function copy(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok ? Promise.resolve() : Promise.reject(new Error("copy failed"));
+  }
+
+  function ago(ts) {
+    const s = Math.max(0, (Date.now() - ts) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + " min ago";
+    if (s < 86400) return Math.floor(s / 3600) + " h ago";
+    return new Date(ts).toLocaleDateString();
+  }
+
+  function render(freshId) {
+    const list = $("list");
+    list.innerHTML = "";
+    if (!clips.length) { list.innerHTML = '<div class="empty">Nothing yet. Copy something on any paired device.</div>'; return; }
+    for (const c of clips) {
+      const li = document.createElement("li");
+      if (c.id === freshId) li.className = "fresh";
+      const t = document.createElement("div"); t.className = "text"; t.textContent = c.text;
+      const m = document.createElement("div"); m.className = "meta";
+      const from = document.createElement("span"); from.textContent = c.deviceName;
+      const when = document.createElement("span"); when.textContent = ago(c.ts);
+      m.append(from, when); li.append(t, m);
+      li.addEventListener("click", () => copy(c.text).then(() => toast("Copied"), () => toast("Copy failed")));
+      list.appendChild(li);
+    }
+  }
+
+  function setLive(state) { $("dot").className = "dot " + state; }
+
+  function connect() {
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}`);
+    ws.onopen = () => { retry = 0; setLive("live"); load(); };
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type === "clip") { clips = [m.clip, ...clips.filter((c) => c.id !== m.clip.id)].slice(0, 100); render(m.clip.id); }
+      if (m.type === "cleared") { clips = []; render(); }
+    };
+    ws.onclose = () => {
+      setLive("down");
+      if (!token) return;
+      setTimeout(connect, Math.min(15000, 1000 * 2 ** retry++));
+    };
+  }
+
+  function load() { return api("/clips?limit=100").then((d) => { clips = d.clips; render(); }); }
+
+  function showHub() {
+    $("pairView").classList.add("hidden"); $("hubView").classList.remove("hidden");
+    $("who").textContent = localStorage.getItem(NAME) || "";
+    load().then(connect, () => {});
+  }
+
+  function forget() {
+    token = null; localStorage.removeItem(KEY);
+    if (ws) ws.close();
+    $("hubView").classList.add("hidden"); $("pairView").classList.remove("hidden");
+    $("who").textContent = ""; setLive("");
+  }
+
+  $("pairBtn").addEventListener("click", async () => {
+    $("pairErr").textContent = "";
+    const name = $("name").value.trim() || (/iPhone/.test(navigator.userAgent) ? "iPhone browser" : "Browser");
+    const r = await fetch("/pair", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: $("code").value.trim(), name }) });
+    if (!r.ok) { $("pairErr").textContent = await r.text(); return; }
+    const d = await r.json();
+    token = d.token; localStorage.setItem(KEY, token); localStorage.setItem(NAME, d.name);
+    showHub();
+  });
+
+  $("sendBtn").addEventListener("click", () => {
+    const text = $("out").value;
+    if (!text) return;
+    api("/clip", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: text })
+      .then(() => { $("out").value = ""; toast("Sent"); }, (e) => toast(e.message));
+  });
+
+  $("clearBtn").addEventListener("click", () => {
+    if (confirm("Delete every clip stored on the hub?")) api("/clips", { method: "DELETE" }).catch((e) => toast(e.message));
+  });
+
+  $("tokenBtn").addEventListener("click", () => {
+    const box = $("tokenBox");
+    box.textContent = token; box.classList.toggle("hidden");
+    copy(token).then(() => toast("Token copied"), () => {});
+  });
+
+  $("forgetBtn").addEventListener("click", () => { if (confirm("Unpair this browser?")) forget(); });
+
+  setInterval(() => { if (clips.length) render(); }, 30000);
+  token ? showHub() : forget();
+})();
+</script>
+</body>
+</html>

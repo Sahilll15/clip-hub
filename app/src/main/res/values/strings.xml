@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Clip Hub</string>
+    <string name="tile_label">Send clipboard</string>
+    <string name="share_label">Clip Hub</string>
+</resources>
