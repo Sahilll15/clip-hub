@@ -71,6 +71,7 @@ class HubService : Service() {
             log = { Log.i(TAG, it) },
         )
         server.onClipsChanged = { HubRuntime.notifyUi() }
+        server.onConnectionsChanged = { HubRuntime.notifyUi() }
         try {
             server.startHub()
         } catch (e: Exception) {

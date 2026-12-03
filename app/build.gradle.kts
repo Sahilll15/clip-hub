@@ -34,4 +34,5 @@ android {
 
 dependencies {
     implementation(project(":hub-core"))
+    implementation("com.google.zxing:core:3.5.3")
 }

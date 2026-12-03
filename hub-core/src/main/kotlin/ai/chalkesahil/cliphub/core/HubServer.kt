@@ -28,6 +28,10 @@ class HubServer(
 
     /** Updated by the hub app for its own UI (recent clips, device list). */
     var onClipsChanged: (() -> Unit)? = null
+    var onConnectionsChanged: (() -> Unit)? = null
+
+    /** Devices with a live WebSocket right now (Mac app, open web pages). */
+    fun connectedDeviceIds(): Set<String> = sockets.map { it.deviceId }.toSet()
 
     fun startHub() {
         // Timeout 0 keeps idle WebSockets open; pings below drop dead ones.
@@ -185,11 +189,13 @@ class HubServer(
     inner class ClientSocket(handshake: IHTTPSession, val deviceId: String) : WebSocket(handshake) {
         override fun onOpen() {
             sockets.add(this)
+            onConnectionsChanged?.invoke()
             trySend(JSONObject().put("type", "hello").toString())
         }
 
         override fun onClose(code: WebSocketFrame.CloseCode?, reason: String?, initiatedByRemote: Boolean) {
             sockets.remove(this)
+            onConnectionsChanged?.invoke()
         }
 
         override fun onMessage(message: WebSocketFrame) {}
@@ -197,6 +203,7 @@ class HubServer(
 
         override fun onException(exception: IOException) {
             sockets.remove(this)
+            onConnectionsChanged?.invoke()
         }
 
         fun trySend(msg: String) {

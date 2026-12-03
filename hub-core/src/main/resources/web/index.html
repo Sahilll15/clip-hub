@@ -179,7 +179,7 @@
     $("who").textContent = ""; setLive("");
   }
 
-  $("pairBtn").addEventListener("click", async () => {
+  async function pair() {
     $("pairErr").textContent = "";
     const name = $("name").value.trim() || (/iPhone/.test(navigator.userAgent) ? "iPhone browser" : "Browser");
     const r = await fetch("/pair", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -188,7 +188,9 @@
     const d = await r.json();
     token = d.token; localStorage.setItem(KEY, token); localStorage.setItem(NAME, d.name);
     showHub();
-  });
+    toast("Paired as " + d.name);
+  }
+  $("pairBtn").addEventListener("click", pair);
 
   $("sendBtn").addEventListener("click", () => {
     const text = $("out").value;
@@ -210,7 +212,14 @@
   $("forgetBtn").addEventListener("click", () => { if (confirm("Unpair this browser?")) forget(); });
 
   setInterval(() => { if (clips.length) render(); }, 30000);
-  token ? showHub() : forget();
+  // The phone's QR code carries ?pair=CODE; drop it from the URL so it is not bookmarked or shared.
+  const qrCode = new URLSearchParams(location.search).get("pair");
+  if (qrCode) history.replaceState(null, "", location.pathname);
+  if (token) showHub();
+  else {
+    forget();
+    if (qrCode && /^\d{6}$/.test(qrCode)) { $("code").value = qrCode; pair(); }
+  }
 })();
 </script>
 </body>

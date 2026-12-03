@@ -72,13 +72,13 @@ If you skip the ADB step, copies made on the phone can still reach the hub three
 
 ### Run it
 
-Open Clip Hub. It starts the hub and shows the address (for example `http://192.168.0.112:8765`) and a 6-digit pairing code that changes every 5 minutes and after each pairing. Give the phone a fixed IP in your router's DHCP settings so the address never changes. The Mac finds the phone over mDNS when you pair, but a changed address means pairing again, and iPhone Shortcuts need a fixed address.
+Open Clip Hub. It starts the hub and shows the address (for example `http://192.168.1.50:8765`), a QR code and a 6-digit pairing code that changes every 5 minutes and after each pairing. Give the phone a fixed IP in your router's DHCP settings so the address never changes. The Mac finds the phone over mDNS when you pair, but a changed address means pairing again, and iPhone Shortcuts need a fixed address.
 
 Settings in the app:
 
-- "Send phone copies automatically" turns capture on or off.
+- "Detect copies automatically" turns capture on or off.
 - "Put incoming clips on this phone's clipboard" controls whether clips from other devices land on the phone clipboard.
-- "Start hub when the phone boots".
+- "Start the hub when the phone boots".
 - Tap a device to change its mode or unpair it.
 - "Clear history" deletes every stored clip. The notification has the same button.
 
@@ -123,7 +123,7 @@ For a work Mac under a no-export policy, use "Receive only". Nothing copied on t
 
 ### Web page
 
-Open `http://<phone-ip>:8765/` in Safari, enter the pairing code and a name, and add it to the Home Screen. It shows the history live. Tap a clip to copy it, or paste into the box and tap Send.
+Scan the QR code on the phone with the iPhone camera. It opens the hub page and pairs on its own. Or open `http://<phone-ip>:8765/` in Safari and type the code. Add the page to the Home Screen. It shows the history live. Tap a clip to copy it, or paste into the box and tap Send.
 
 Then tap "Show token for iOS Shortcuts". It shows this browser's token and copies it. The Shortcuts below use it.
 
@@ -134,7 +134,7 @@ iOS does not let apps sync the clipboard in the background, so the iPhone uses t
 **Paste from Hub** (hub to iPhone clipboard)
 
 1. Open Shortcuts, tap +, name it "Paste from Hub".
-2. Add "Get Contents of URL". URL: `http://192.168.0.112:8765/clip` with your phone's address.
+2. Add "Get Contents of URL". URL: `http://192.168.1.50:8765/clip` with your phone's address.
 3. Tap the arrow on that action. Method: GET. Headers: add `Authorization` with value `Bearer <your token>`.
 4. Add "Copy to Clipboard" (it takes the previous result).
 5. Optional: add "Show Notification" with the text "Copied from hub".
@@ -197,4 +197,4 @@ Tests for pairing, auth, modes, UTF-8 and dedupe:
 ./gradlew :hub-core:test
 ```
 
-Verified on 4 Dec 2026: Mac client to desktop hub to browser and back, live over WebSocket; the APK on a OnePlus CPH2467 running Android 17, reachable from the Mac over Wi-Fi, found over mDNS, and capturing a copy made in Chrome automatically. The iPhone Shortcuts are documented but were not run on a device.
+Verified on 4 Dec 2026: Mac client to desktop hub to browser and back, live over WebSocket; the APK on an Android 17 phone, reachable from the Mac over Wi-Fi, found over mDNS, and capturing a copy made in Chrome automatically. The iPhone Shortcuts are documented but were not run on a device.
