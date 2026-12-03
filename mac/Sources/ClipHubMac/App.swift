@@ -147,10 +147,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if hubField.stringValue.isEmpty {
             finder.find { hub in if hubField.stringValue.isEmpty { hubField.stringValue = hub } }
         }
+        // Discovery is unauthenticated, so the user compares the address with the phone screen.
+        let check = "Only pair if this address matches the one Clip Hub shows on your phone. "
+            + "Addresses found on the network are not verified."
 
         let a = NSAlert()
         a.messageText = "Pair with Clip Hub"
-        a.informativeText = "Open Clip Hub on the Android phone to see its address and code."
+        a.informativeText = "Open Clip Hub on the Android phone to see its address and code.\n\n" + check
         a.accessoryView = stack
         a.addButton(withTitle: "Pair")
         a.addButton(withTitle: "Cancel")
@@ -182,7 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         else { status = connected ? "Connected to \(config.hub ?? "")" : "Connecting to \(config.hub ?? "")…" }
         menu.addItem(NSMenuItem(title: status, action: nil, keyEquivalent: ""))
         if let moved = movedTo, !connected {
-            menu.addItem(item("A hub answered at \(moved). Pair again…", #selector(showPairDialog)))
+            menu.addItem(item("Hub not reachable. Something unverified answered at \(moved). Pair again…", #selector(showPairDialog)))
         }
         menu.addItem(.separator())
 

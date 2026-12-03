@@ -156,7 +156,7 @@ A custom iOS keyboard that pastes from the hub directly is a stretch goal and no
 
 - Pairing needs the 6-digit code shown on the phone. Five wrong codes lock pairing for 30 seconds and issue a new code.
 - Each device gets its own random 256-bit token, sent with every request (`Authorization: Bearer ...`; the WebSocket uses `?token=` because browsers cannot set headers there). The hub keeps only a SHA-256 of each token.
-- If the hub stops answering, the Mac looks for it over mDNS but never switches on its own, because any device can advertise `_cliphub._tcp`. It offers "Pair again" at the new address, which needs the code shown on the phone. A fixed IP for the phone avoids this.
+- If the hub stops answering, the Mac looks for it over mDNS but never switches on its own, because any device can advertise `_cliphub._tcp`. It offers "Pair again", and the pairing window asks you to check the address against the one shown on the phone, because a rogue device could accept any code. Real hub identity pinning (TLS or a key fingerprint) is not in v1. A fixed IP for the phone avoids this.
 - The hub answers only requests from private, loopback and link-local addresses, so a misconfigured port forward still gets refused. It does not use TLS, and tokens travel in plain HTTP, so someone actively attacking your Wi-Fi could read them. Treat it as trusted home Wi-Fi only, not café or office Wi-Fi.
 - Clip text lives only in the app's private storage on the phone (`files/hub/clips.json`, newest 200 clips). App backup is off. "Clear history" on the phone, in the notification or on the web page deletes it all.
 - Clips marked sensitive on Android, and concealed or transient clips on the Mac (password managers), are not sent.
