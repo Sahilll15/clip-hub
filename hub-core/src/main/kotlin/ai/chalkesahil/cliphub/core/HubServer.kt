@@ -114,7 +114,6 @@ class HubServer(
                 clearHistory()
                 json(JSONObject().put("ok", true))
             }
-            path == "/verify" && s.method == Method.POST -> verify(s)
             path == "/me" && s.method == Method.GET -> authed(s) { d -> json(d.toPublicJson()) }
             else -> text(Response.Status.NOT_FOUND, "not found")
         }
@@ -133,15 +132,6 @@ class HubServer(
                 .put("deviceId", result.device.id)
                 .put("name", result.device.name),
         )
-    }
-
-    /** Proves to a client that rediscovered us that this is its real hub, without the client sending its token. */
-    private fun verify(s: IHTTPSession): Response {
-        val o = runCatching { JSONObject(readBody(s)) }.getOrNull() ?: return text(Response.Status.BAD_REQUEST, "expected JSON")
-        val nonce = o.optString("nonce")
-        val device = devices.get(o.optString("deviceId"))
-        if (device == null || nonce.length !in 16..128) return text(Response.Status.NOT_FOUND, "unknown device")
-        return json(JSONObject().put("proof", hmacHex(device.tokenHash, nonce)))
     }
 
     private fun postClip(s: IHTTPSession, d: Device): Response {
@@ -223,12 +213,6 @@ class HubServer(
     companion object {
         const val DEFAULT_PORT = 8765
         const val MAX_BODY = 512 * 1024
-
-        fun hmacHex(key: String, message: String): String {
-            val mac = javax.crypto.Mac.getInstance("HmacSHA256")
-            mac.init(javax.crypto.spec.SecretKeySpec(key.toByteArray(), "HmacSHA256"))
-            return mac.doFinal(message.toByteArray()).joinToString("") { "%02x".format(it) }
-        }
 
         private fun tokenOf(s: IHTTPSession): String? {
             val auth = s.headers["authorization"]

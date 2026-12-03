@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var connected = false
     private var lastError: String?
     private var recent: [Clip] = []
+    private var movedTo: String?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -96,16 +97,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         lastSyncedText = text
     }
 
-    // A new address is only trusted after it proves it holds our token hash; anyone can advertise the service.
+    // Anyone on the network can advertise the service, so a new address is only offered for re-pairing
+    // with the phone's code; the token is never sent to it automatically.
     private func rediscover() {
         finder.find { [weak self] hub in
-            guard let self = self, hub != self.config.hub,
-                  let token = self.config.token, let id = self.config.deviceId else { return }
-            HubAPI.verify(hub: hub, deviceId: id, token: token) { ok in
-                guard ok else { return }
-                self.config.hub = hub
-                self.socket.reconnect(hub: hub)
-            }
+            guard let self = self, hub != self.config.hub else { return }
+            self.movedTo = hub
+            self.updateIcon()
         }
     }
 
@@ -118,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             switch result {
             case .success(let (token, id)):
                 self.config.setPairing(hub: hub, token: token, deviceId: id)
+                self.movedTo = nil
                 print("Paired with \(hub) as \(name)")
                 self.startSocket()
                 self.updateIcon()
@@ -134,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func showPairDialog() {
-        let hubField = NSTextField(string: config.hub ?? "")
+        let hubField = NSTextField(string: movedTo ?? config.hub ?? "")
         hubField.placeholderString = "192.168.1.20:8765"
         let codeField = NSTextField(string: "")
         codeField.placeholderString = "6-digit code from the phone"
@@ -182,6 +181,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         else if !config.mode.canReceive { status = "Sending to \(config.hub ?? "")" }
         else { status = connected ? "Connected to \(config.hub ?? "")" : "Connecting to \(config.hub ?? "")…" }
         menu.addItem(NSMenuItem(title: status, action: nil, keyEquivalent: ""))
+        if let moved = movedTo, !connected {
+            menu.addItem(item("A hub answered at \(moved). Pair again…", #selector(showPairDialog)))
+        }
         menu.addItem(.separator())
 
         if config.isPaired {
