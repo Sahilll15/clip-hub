@@ -198,3 +198,7 @@ Tests for pairing, auth, modes, UTF-8 and dedupe:
 ```
 
 Verified on 4 Dec 2026: Mac client to desktop hub to browser and back, live over WebSocket; the APK on an Android 17 phone, reachable from the Mac over Wi-Fi, found over mDNS, and capturing a copy made in Chrome automatically. The iPhone Shortcuts are documented but were not run on a device.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
